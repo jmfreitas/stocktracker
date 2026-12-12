@@ -24,6 +24,9 @@ from html.parser import HTMLParser
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 UNIV = os.path.join(ROOT, "data", "universe.json")
 OUT = os.path.join(ROOT, "data", "fundamentals.json")
+HIST = os.path.join(ROOT, "data", "history.json")
+SNAPDIR = os.path.join(ROOT, "data", "snapshots")
+KEEP_SNAPS = 60  # fotografias guardadas (uma por dia)
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 jar = http.cookiejar.CookieJar()
@@ -353,6 +356,57 @@ def main():
            "stocks": stocks}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    update_history(stocks)
+    save_snapshot(out)
+
+
+def save_snapshot(out):
+    """Guarda uma fotografia desta atualização em data/snapshots/AAAA-MM-DD.json (substitui a do mesmo dia)
+    e mantém só as últimas KEEP_SNAPS. A página Oportunidades usa-as para mostrar o que mudou."""
+    import re
+    day = out["updated"][:10]
+    os.makedirs(SNAPDIR, exist_ok=True)
+    slim = {"updated": out["updated"], "stocks": [{k: v for k, v in x.items() if k != "cur"} for x in out["stocks"]]}
+    with open(os.path.join(SNAPDIR, day + ".json"), "w", encoding="utf-8") as f:
+        json.dump(slim, f, ensure_ascii=False, separators=(",", ":"))
+    days = sorted(f[:-5] for f in os.listdir(SNAPDIR) if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.json", f))
+    for old in days[:-KEEP_SNAPS]:
+        try:
+            os.remove(os.path.join(SNAPDIR, old + ".json"))
+        except OSError as e:
+            print("Aviso: não consegui apagar a fotografia antiga", old, e)
+    days = days[-KEEP_SNAPS:]
+    with open(os.path.join(SNAPDIR, "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"dates": days}, f)
+    print(f"Fotografia {day} guardada ({len(days)} no histórico)")
+
+
+def update_history(stocks):
+    """Acrescenta os preços desta atualização a data/history.json (uma coluna por data).
+    Se já houver uma coluna com a data de hoje, é substituída. Usado pela página Simulação."""
+    today = dt.datetime.now(dt.timezone.utc).date().isoformat()
+    h = {"dates": [], "prices": {}}
+    if os.path.exists(HIST):
+        try:
+            with open(HIST, encoding="utf-8") as f:
+                h = json.load(f)
+        except Exception as e:
+            print("Aviso: history.json ilegível, a recomeçar:", e)
+    if today in h["dates"]:
+        i = h["dates"].index(today)
+    else:
+        h["dates"].append(today)
+        i = len(h["dates"]) - 1
+    n = len(h["dates"])
+    for arr in h["prices"].values():
+        arr.extend([None] * (n - len(arr)))
+    for x in stocks:
+        arr = h["prices"].setdefault(x["s"], [None] * n)
+        arr.extend([None] * (n - len(arr)))
+        arr[i] = x.get("p")
+    with open(HIST, "w", encoding="utf-8") as f:
+        json.dump(h, f, separators=(",", ":"))
+    print(f"Histórico: {n} atualizações, {len(h['prices'])} ações")
 
 
 if __name__ == "__main__":

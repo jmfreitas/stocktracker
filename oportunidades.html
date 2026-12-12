@@ -23,7 +23,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
 main { max-width: 1180px; margin: 0 auto; padding: 20px 16px 48px; }
-nav { display: flex; gap: 6px; margin-bottom: 14px; }
+nav { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
 nav a { text-decoration: none; color: var(--ink2); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
 nav a.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
 h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
@@ -74,13 +74,33 @@ tr:hover td { background: var(--wash); }
 .alerts span { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
 .alerts i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; background: var(--serious); }
 .more { margin-top: 12px; font: inherit; font-size: 13px; border: 1px solid var(--border); background: transparent; color: var(--ink); border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+/* o que mudou */
+.chg-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.chg-head h2 { margin: 0; }
+.chg-head select { font: inherit; font-size: 13px; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.chip { font-size: 12px; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; color: var(--ink2); font-variant-numeric: tabular-nums; }
+.chip b { color: var(--ink); }
+.chg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.chg-panel { border: 1px solid var(--grid); border-radius: 10px; padding: 10px 12px; }
+.chg-panel h3 { font-size: 13px; margin: 0 0 6px; display: flex; justify-content: space-between; }
+.chg-panel h3 span { color: var(--muted); font-weight: 400; }
+.chg-panel ul { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.chg-panel li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 4px 0; border-top: 1px solid var(--grid); cursor: pointer; }
+.chg-panel li:first-child { border-top: 0; }
+.chg-panel li:hover .tk2 { text-decoration: underline; }
+.chg-panel .tk2 { font-weight: 700; }
+.chg-panel .why { font-size: 11px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chg-panel .val { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chg-panel .none { color: var(--muted); font-size: 12px; cursor: default; }
+.new { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: var(--s1); color: #fff; margin-left: 6px; vertical-align: 1px; }
 details { font-size: 14px; color: var(--ink2); } details p { margin: 6px 0; } summary { cursor: pointer; color: var(--ink); font-weight: 600; }
 footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 </style>
 </head>
 <body>
 <main>
-  <nav><a href="index.html">Radar de liquidações</a><a href="oportunidades.html" class="on">Oportunidades</a></nav>
+  <nav><a href="index.html">Radar de liquidações</a><a href="oportunidades.html" class="on">Oportunidades</a><a href="simulacao.html">Simulação</a></nav>
   <h1>Oportunidades</h1>
   <p class="sub">Ações do S&amp;P 500 e Nasdaq 100 ordenadas pela diferença entre o preço atual e o preço-alvo médio dos analistas, com filtros para afastar armadilhas. <span id="updated"></span></p>
   <div id="note"></div>
@@ -102,6 +122,12 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
       <label class="chk"><input type="checkbox" id="f-alert" checked>Esconder ações com sinais de alerta</label>
     </div>
     <div class="count" id="count"></div>
+  </section>
+
+  <section class="card" id="chg-card">
+    <div class="chg-head"><h2>O que mudou</h2>
+      <label class="sub" style="margin:0">Comparar com <select id="f-cmp"></select></label></div>
+    <div id="changes"><div class="sub">A carregar o histórico…</div></div>
   </section>
 
   <section class="card">
@@ -135,6 +161,7 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 </main>
 <div class="tip" id="tip"></div>
 
+<script src="js/sim.js"></script>
 <script>
 const SECTOR_PT = {
   "Information Technology":"Tecnologia","Health Care":"Saúde","Financials":"Financeiro","Consumer Discretionary":"Consumo discricionário",
@@ -164,6 +191,9 @@ const COLS = [
   {k:"p", t:"Preço", get:x=>x.p},
   {k:"t", t:"Alvo médio", get:x=>x.t},
   {k:"up", t:"Potencial", get:x=>x.up},
+  {k:"dp", t:"Δ preço", get:x=>x.dp},
+  {k:"dt", t:"Δ alvo", get:x=>x.dt},
+  {k:"drk", t:"Δ posição", get:x=>x.isNew ? 999 : x.drk},
   {k:"na", t:"Analistas", get:x=>x.na},
   {k:"rm", t:"Consenso", get:x=>x.rm, asc:true},
   {k:"dd", t:"Desde máx. 52s", get:x=>x.dd, asc:true},
@@ -177,17 +207,105 @@ const COLS = [
 ];
 let ALL = [], state = {sort:"up", dir:-1, shown:50};
 
-function filtered(ignoreSector){
-  const idx=$("f-idx").value, sec=$("f-sec").value, rm=+$("f-rm").value, na=+$("f-na").value||0, mc=+$("f-mc").value, q=$("f-q").value.trim().toLowerCase(), hide=$("f-alert").checked;
-  return ALL.filter(x =>
-    x.up!=null &&
-    (!idx || x.idx.includes(idx)) &&
-    (ignoreSector || !sec || x.sec===sec) &&
-    (rm>=5 || (x.rm!=null && x.rm<=rm)) &&
-    (x.na||0) >= na &&
-    (!mc || (x.mc||0) >= mc) &&
-    (!q || x.s.toLowerCase().includes(q) || (x.n||"").toLowerCase().includes(q)) &&
-    (!hide || x.al.length===0));
+function crit(){
+  return {idx:$("f-idx").value, sec:$("f-sec").value, rm:+$("f-rm").value, na:+$("f-na").value||0, mc:+$("f-mc").value,
+          q:$("f-q").value.trim().toLowerCase(), hide:$("f-alert").checked};
+}
+// devolve os motivos pelos quais uma ação NÃO cumpre os filtros (lista vazia = cumpre)
+function fails(x, c, ignoreSector){
+  const F = [];
+  if (x.up==null) F.push("sem preço-alvo");
+  if (c.idx && !x.idx.includes(c.idx)) F.push("fora do índice");
+  if (!ignoreSector && c.sec && x.sec!==c.sec) F.push("outro setor");
+  if (c.rm<5 && !(x.rm!=null && x.rm<=c.rm)) F.push(`consenso ${fmt(x.rm,1)}`);
+  if ((x.na||0) < c.na) F.push(`${x.na||0} analistas`);
+  if (c.mc && (x.mc||0) < c.mc) F.push("capitalização baixa");
+  if (c.q && !(x.s.toLowerCase().includes(c.q) || (x.n||"").toLowerCase().includes(c.q))) F.push("pesquisa");
+  if (c.hide && x.al.length) F.push(...x.al.map(a=>a.toLowerCase()));
+  return F;
+}
+function filtered(ignoreSector){ const c = crit(); return ALL.filter(x => !fails(x, c, ignoreSector).length); }
+
+/* ---------- Histórico: comparação com uma fotografia anterior ---------- */
+let PREV = null, PREVMAP = {}, CURMAP = {}, SNAPS = [], CUR_DATE = null;
+const enrich = x => { const e = {...x, idx: x.idx || [], up: x.t && x.p ? x.t/x.p-1 : null, dd: x.h52 && x.p ? x.p/x.h52-1 : null}; e.al = alerts(e); return e; };
+const dlabel = d => new Date(d+"T00:00:00Z").toLocaleDateString("pt-PT",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"});
+
+function applyPrev(stocks){
+  PREV = stocks ? stocks.map(enrich) : null;
+  PREVMAP = {}; if (PREV) for (const p of PREV) PREVMAP[p.s] = p;
+  for (const x of ALL){
+    const p = PREVMAP[x.s];
+    x.dp  = p && p.p ? x.p/p.p - 1 : null;
+    x.dt  = p && p.t && x.t ? x.t/p.t - 1 : null;
+    x.drm = p && p.rm!=null && x.rm!=null ? x.rm - p.rm : null;
+  }
+}
+
+async function loadSnapshots(){
+  try {
+    const r = await fetch("data/snapshots/index.json?v="+Date.now()); if (!r.ok) throw 0;
+    SNAPS = ((await r.json()).dates || []).filter(d => d < CUR_DATE).reverse();
+  } catch { SNAPS = []; }
+  const today = Date.parse(CUR_DATE+"T00:00:00Z");
+  $("f-cmp").innerHTML = SNAPS.length ? SNAPS.map((d,i) => { const n = Math.round((today - Date.parse(d+"T00:00:00Z"))/864e5);
+      return `<option value="${d}">${i===0 ? "Atualização anterior · " : ""}${dlabel(d)} (há ${n} dia${n===1?"":"s"})</option>`; }).join("")
+    : `<option>Sem histórico ainda</option>`;
+  $("f-cmp").disabled = !SNAPS.length;
+  if (SNAPS.length) await selectSnapshot(SNAPS[0]);
+}
+async function selectSnapshot(d){
+  try {
+    const r = await fetch(`data/snapshots/${d}.json?v=1`); if (!r.ok) throw new Error(r.status);
+    applyPrev((await r.json()).stocks);
+  } catch(e) { applyPrev(null); }
+}
+
+function renderChanges(){
+  const box = $("changes");
+  for (const x of ALL){ x.drk = null; x.isNew = false; }
+  if (!PREV){
+    box.innerHTML = `<div class="sub" style="margin:0">${SNAPS.length ? "Não foi possível carregar a fotografia escolhida." :
+      "O histórico começa agora. A partir da próxima atualização dos fundamentais, aparece aqui o que mudou: ações que entraram e saíram da lista, subidas e descidas de preço, e revisões dos preços-alvo."}</div>`;
+    return;
+  }
+  const c = crit();
+  const C = ALL.filter(x => !fails(x, c, false).length), P = PREV.filter(x => !fails(x, c, false).length);
+  const Cs = new Set(C.map(x=>x.s)), Ps = new Set(P.map(x=>x.s));
+  // posição por potencial (mesmos filtros) agora e antes
+  const rank = arr => { const m = {}; [...arr].sort((a,b)=>b.up-a.up).forEach((x,i)=>m[x.s]=i+1); return m; };
+  const rc = rank(C), rp = rank(P);
+  for (const x of C){ if (rp[x.s]) x.drk = rp[x.s] - rc[x.s]; else x.isNew = true; }
+
+  const entered = C.filter(x => !Ps.has(x.s)).sort((a,b)=>b.up-a.up)
+    .map(x => ({x, why: PREVMAP[x.s] ? "antes: " + (fails(PREVMAP[x.s], c, false).join(", ") || "—") : "nova na lista de ações", v: pct(x.up), vc: "up"}));
+  const exited = P.filter(x => !Cs.has(x.s)).sort((a,b)=>b.up-a.up)
+    .map(p => { const x = CURMAP[p.s]; return {x: x || p, why: x ? "agora: " + fails(x, c, false).join(", ") : "saiu do índice ou sem dados", v: pct((x||p).up), vc: ""}; });
+  const both = C.filter(x => x.dp != null);
+  const mk = (arr, key, d=1) => arr.map(x => ({x, why: key==="dp" ? `${fmt(PREVMAP[x.s].p,2)} → ${fmt(x.p,2)}` : `alvo ${fmt(PREVMAP[x.s].t,2)} → ${fmt(x.t,2)}`, v: pct(x[key], d), vc: x[key] > 0 ? "up" : "down"}));
+  const pUp = mk(both.filter(x=>x.dp>0).sort((a,b)=>b.dp-a.dp), "dp"), pDn = mk(both.filter(x=>x.dp<0).sort((a,b)=>a.dp-b.dp), "dp");
+  const tUp = mk(both.filter(x=>x.dt!=null && x.dt>=0.005).sort((a,b)=>b.dt-a.dt), "dt"), tDn = mk(both.filter(x=>x.dt!=null && x.dt<=-0.005).sort((a,b)=>a.dt-b.dt), "dt");
+  const rmB = both.filter(x=>x.drm!=null && x.drm<=-0.1).length, rmW = both.filter(x=>x.drm!=null && x.drm>=0.1).length;
+  const flat = both.length - pUp.length - pDn.length;
+
+  const panel = (title, items, empty) => `<div class="chg-panel"><h3>${title}<span>${items.length}</span></h3><ul>${
+    items.length ? items.slice(0,8).map(i => `<li data-q="${i.x.s}"><span class="tk2">${i.x.s}</span><span class="why" title="${i.why}">${i.why}</span><span class="val ${i.vc}">${i.v}</span></li>`).join("")
+      + (items.length > 8 ? `<li class="none">+ ${items.length-8} outras</li>` : "")
+    : `<li class="none">${empty}</li>`}</ul></div>`;
+  box.innerHTML = `<div class="chips">
+      <span class="chip">Entraram <b>${entered.length}</b></span><span class="chip">Saíram <b>${exited.length}</b></span>
+      <span class="chip">Subiram <b>${pUp.length}</b></span><span class="chip">Desceram <b>${pDn.length}</b></span>${flat?`<span class="chip">Iguais <b>${flat}</b></span>`:""}
+      <span class="chip">Alvo revisto ▲ <b>${tUp.length}</b> ▼ <b>${tDn.length}</b></span>
+      <span class="chip">Consenso melhorou <b>${rmB}</b> · piorou <b>${rmW}</b></span></div>
+    <div class="chg-grid">
+      ${panel("Entraram na lista", entered, "Nenhuma")}
+      ${panel("Saíram da lista", exited, "Nenhuma")}
+      ${panel("Maiores subidas de preço", pUp, "Nenhuma")}
+      ${panel("Maiores descidas de preço", pDn, "Nenhuma")}
+      ${panel("Preço-alvo revisto em alta", tUp, "Sem revisões")}
+      ${panel("Preço-alvo revisto em baixa", tDn, "Sem revisões")}
+    </div>
+    <div class="sub" style="margin:10px 0 0">Com os filtros atuais. Clica numa ação para a procurar na tabela. Para ver porque saiu, desliga o filtro de alertas ou o de consenso.</div>`;
 }
 
 function renderSectors(){
@@ -218,10 +336,13 @@ function renderTable(){
   const maxUp = Math.max(0.01, ...rows.slice(0,state.shown).map(x=>x.up||0));
   const cls = v => v==null ? "mut" : v>0 ? "up" : v<0 ? "down" : "";
   $("tbody").innerHTML = rows.slice(0, state.shown).map(x => `<tr>
-    <td><span class="tk">${x.s}</span><span class="nm" title="${x.n}">${x.n} · ${secName(x.sec)}</span></td>
+    <td><span class="tk">${x.s}</span>${x.isNew?'<span class="new" title="Entrou na lista desde a comparação">Novo</span>':""}<button class="simbtn" data-sim="${x.s}" title="Simular uma compra">Simular</button><span class="nm" title="${x.n}">${x.n} · ${secName(x.sec)}</span></td>
     <td>${fmt(x.p,2)}</td>
     <td>${fmt(x.t,2)}</td>
     <td><b class="${cls(x.up)}">${pct(x.up)}</b><span class="upbar" style="width:${Math.max(0,x.up)/maxUp*48}px"></span></td>
+    <td class="${cls(x.dp)}">${pct(x.dp)}</td>
+    <td class="${cls(x.dt)}">${x.dt!=null && Math.abs(x.dt)<0.0005 ? "=" : pct(x.dt)}</td>
+    <td class="${x.isNew ? "" : cls(x.drk)}">${x.isNew ? "novo" : x.drk==null ? "–" : x.drk>0 ? "▲ "+x.drk : x.drk<0 ? "▼ "+(-x.drk) : "="}</td>
     <td>${x.na??"–"}</td>
     <td>${fmt(x.rm,1)}<span class="cons">${consLabel(x.rm)}</span></td>
     <td class="${x.dd<-0.2?"down":""}">${pct(x.dd,0)}</td>
@@ -235,7 +356,7 @@ function renderTable(){
   $("more").hidden = rows.length <= state.shown;
 }
 
-function render(){ renderSectors(); renderTable(); }
+function render(){ renderChanges(); renderSectors(); renderTable(); }
 
 function bind(){
   for (const id of ["f-idx","f-sec","f-rm","f-na","f-mc","f-q","f-alert"]) $(id).addEventListener("input", ()=>{ state.shown=50; render(); });
@@ -243,6 +364,13 @@ function bind(){
     const th = e.target.closest("th"); if(!th) return; const c = COLS.find(c=>c.k===th.dataset.k);
     if (state.sort===c.k) state.dir*=-1; else { state.sort=c.k; state.dir = c.asc ? 1 : -1; }
     renderTable();
+  });
+  $("f-cmp").addEventListener("change", async e => { await selectSnapshot(e.target.value); render(); });
+  $("changes").addEventListener("click", e => { const li = e.target.closest("[data-q]"); if (!li) return;
+    $("f-q").value = li.dataset.q; state.shown = 50; render(); document.querySelector(".tablewrap").scrollIntoView({behavior:"smooth", block:"start"}); });
+  $("tbody").addEventListener("click", e => {
+    const b = e.target.closest("[data-sim]"); if (!b) return;
+    const x = ALL.find(y => y.s === b.dataset.sim); if (x && window.SimUI) SimUI.openBuyDialog(x);
   });
   $("more").addEventListener("click", ()=>{ state.shown += 50; renderTable(); });
   const tip = $("tip");
@@ -265,9 +393,10 @@ async function load(){
       if (!r.ok) throw new Error("erro " + r.status);
       D = await r.json();
     }
-    ALL = D.stocks.map(x => ({...x,
-      idx: x.idx || [], up: x.t && x.p ? x.t/x.p-1 : null, dd: x.h52 && x.p ? x.p/x.h52-1 : null }));
-    for (const x of ALL) x.al = alerts(x);
+    ALL = D.stocks.map(enrich);
+    CURMAP = {}; for (const x of ALL) CURMAP[x.s] = x;
+    CUR_DATE = D.updated.slice(0,10);
+    if (!emb) await loadSnapshots();
     const secs = [...new Set(ALL.map(x=>x.sec).filter(Boolean))].sort((a,b)=>secName(a).localeCompare(secName(b)));
     $("f-sec").innerHTML += secs.map(s=>`<option value="${s}">${secName(s)}</option>`).join("");
     $("updated").textContent = "Atualizado: " + new Date(D.updated).toLocaleString("pt-PT",{dateStyle:"medium",timeStyle:"short"}) + ".";

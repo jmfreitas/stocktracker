@@ -20,6 +20,20 @@ Duas páginas estáticas (GitHub Pages):
 - **Sinais de alerta**, escondidos por omissão: FCF negativo, revisões a descer mais de 5%, lucros a cair mais de 20%, dívida líquida acima de 4× o EBITDA, alvos muito dispersos.
 - Gráfico do potencial mediano por setor, para veres para onde a rotação empurrou os preços.
 
+### O que mudou (histórico em Oportunidades)
+
+- Cada vez que `fetch_fundamentals.py` corre, guarda uma fotografia em `data/snapshots/AAAA-MM-DD.json` (uma por dia, as últimas 60).
+- A página compara os dados atuais com a fotografia escolhida em "Comparar com". Mostra as ações que **entraram** e **saíram** da lista com os filtros atuais, e porquê. Mostra também as maiores **subidas** e **descidas** de preço, os **preços-alvo revistos** e as mudanças de **consenso**.
+- Na tabela há as colunas **Δ preço**, **Δ alvo** e **Δ posição** (subida ou descida no ranking por potencial), e a etiqueta **Novo**.
+
+## Simulação
+
+- Em **Oportunidades**, o botão **Simular** ao lado de cada ação abre uma ordem de compra virtual. Escolhes a data de entrada, o preço (preenchido com o último preço) e o número de ações ou o montante. O custo total aparece sem taxas.
+- A página **Simulação** (`simulacao.html`) mostra o total investido, o valor atual e o resultado. Tem um gráfico da carteira e um cartão por posição, com a evolução do valor desde a entrada.
+- Os preços vêm de `data/history.json`: cada vez que `fetch_fundamentals.py` corre, acrescenta uma coluna com o preço de todas as ações. Quanto mais vezes correr, mais pontos tem o gráfico.
+- **Onde ficam as ordens:** por omissão, só no navegador. Em "Guardar e sincronizar" podes ligar ao GitHub com um token *fine-grained*, com acesso só a este repositório e permissão *Contents: Read and write*. As ordens passam a ser gravadas em `data/simulacoes.json` e ficam iguais no telemóvel e no PC.
+- Como a página grava no repositório, faz sempre `git pull` antes de correres os scripts no teu computador.
+
 ## Dados
 
 Os dados são atualizados automaticamente todos os dias úteis por uma GitHub Action. Não é preciso servidor nem chaves de API.
@@ -59,6 +73,9 @@ A partir daí, a Action corre todos os dias úteis às 21:45 UTC, depois do fech
 | `index.html` | A página (HTML, CSS e JS num só ficheiro) |
 | `data/market.json` | Dados gerados pela Action, não editar à mão |
 | `oportunidades.html` | Página das oportunidades |
+| `simulacao.html`, `js/sim.js` | Carteira simulada e janela "Simular compra" |
+| `data/history.json` | Histórico de preços por ação (gerado) |
+| `data/simulacoes.json` | Ordens simuladas, se ligares a sincronização ao GitHub |
 | `scripts/fetch_data.py` | Descarrega os preços (só biblioteca padrão do Python) |
 | `scripts/fetch_fundamentals.py` | Composição dos índices (Wikipedia) e preços-alvo e fundamentais (Yahoo). Demora 3–6 minutos |
 | `data/fundamentals.json`, `data/universe.json` | Gerados pela Action |

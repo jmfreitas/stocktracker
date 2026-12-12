@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulação · carteira virtual</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --s1: #2a78d6; --good-text: #006300; --critical: #d03b3b; --wash: rgba(11,11,11,0.04);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --s1: #3987e5; --good-text: #0ca30c; --wash: rgba(255,255,255,0.05);
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 20px 16px 48px; }
+nav { display: flex; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+nav a { text-decoration: none; color: var(--ink2); border: 1px solid var(--border); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+nav a.on { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+h1 { font-size: 22px; margin: 0 0 2px; letter-spacing: -0.01em; }
+h2 { font-size: 16px; margin: 0 0 10px; }
+.sub { color: var(--ink2); font-size: 13px; margin: 0 0 14px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.err { color: var(--critical); }
+.up { color: var(--good-text); } .down { color: var(--critical); } .mut { color: var(--muted); }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 8px; }
+@media (max-width: 640px) { .kpis { grid-template-columns: 1fr 1fr; } }
+.kpi .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.kpi .l { font-size: 12px; color: var(--ink2); }
+.legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink2); margin: 6px 0 2px; flex-wrap: wrap; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 14px; height: 2px; border-radius: 2px; display: inline-block; background: var(--s1); }
+.legend i.dash { background: repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px); }
+.chart { position: relative; }
+.chart svg { width: 100%; display: block; touch-action: pan-y; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12); white-space: nowrap; display: none; z-index: 3; }
+.tip b { display: block; margin-bottom: 2px; }
+.empty { color: var(--ink2); font-size: 14px; padding: 10px 0; }
+.empty a { color: var(--s1); }
+
+.positions { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+.pos { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+.pos .hd { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+.pos .tk { font-size: 17px; font-weight: 700; }
+.pos .nm { font-size: 12px; color: var(--muted); }
+.pos .pl { text-align: right; font-variant-numeric: tabular-nums; }
+.pos .pl b { font-size: 18px; display: block; }
+.pos dl { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 10px 0 6px; font-size: 13px; }
+.pos dt { color: var(--ink2); } .pos dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.pos .ft { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted); margin-top: 6px; }
+.lnk { font: inherit; font-size: 12px; background: none; border: 0; color: var(--ink2); cursor: pointer; padding: 2px 0; text-decoration: underline; }
+.lnk.danger { color: var(--critical); }
+.sort { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--ink2); margin-bottom: 10px; }
+.sort select { font: inherit; font-size: 13px; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 4px 6px; }
+
+details { font-size: 14px; color: var(--ink2); }
+summary { cursor: pointer; color: var(--ink); font-weight: 600; }
+.mode { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); margin-left: 6px; color: var(--ink); }
+.form { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin: 10px 0; }
+.form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.form input { font: inherit; font-size: 14px; color: var(--ink); background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; }
+.btn { font: inherit; font-size: 13px; border: 1px solid var(--border); background: transparent; color: var(--ink); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.btn.pri { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <nav><a href="index.html">Radar de liquidações</a><a href="oportunidades.html">Oportunidades</a><a href="simulacao.html" class="on">Simulação</a></nav>
+  <h1>Simulação</h1>
+  <p class="sub">Carteira virtual com as compras simuladas a partir da página Oportunidades. Os valores atualizam-se a cada atualização de mercado, sem taxas nem impostos. <span id="updated"></span></p>
+  <div id="msg"></div>
+
+  <section class="card">
+    <div class="kpis" id="kpis"></div>
+    <div class="legend"><span><i></i>Valor da carteira</span><span><i class="dash"></i>Montante investido</span></div>
+    <div class="chart" id="pf-chart"></div>
+  </section>
+
+  <div class="sort"><span>Posições</span>
+    <select id="sort">
+      <option value="created">Mais recentes</option>
+      <option value="plp">Melhor resultado (%)</option>
+      <option value="plw">Pior resultado (%)</option>
+      <option value="val">Maior valor</option>
+    </select>
+  </div>
+  <div class="positions" id="positions"></div>
+
+  <section class="card" style="margin-top:14px">
+    <details id="sync">
+      <summary>Guardar e sincronizar <span class="mode" id="mode"></span></summary>
+      <p>Por omissão, as simulações ficam guardadas <b>só neste navegador</b>. Para as veres no telemóvel e no PC, liga ao GitHub: cada simulação passa a ser gravada no ficheiro <code>data/simulacoes.json</code> do teu repositório.</p>
+      <p>Precisas de um token pessoal com acesso <b>só a este repositório</b>. No GitHub: Settings → Developer settings → Personal access tokens → <i>Fine-grained tokens</i> → Generate new token. Em "Repository access" escolhe só este repositório e, em "Permissions", dá <b>Contents: Read and write</b>. O token fica guardado apenas neste navegador e tens de o colar em cada dispositivo.</p>
+      <div class="form">
+        <label>Utilizador GitHub<input id="gh-owner" autocomplete="off"></label>
+        <label>Repositório<input id="gh-repo" autocomplete="off"></label>
+        <label>Branch<input id="gh-branch" value="main" autocomplete="off"></label>
+        <label>Token<input id="gh-token" type="password" autocomplete="off" placeholder="github_pat_…"></label>
+      </div>
+      <div class="row">
+        <button class="btn pri" id="gh-save">Ligar ao GitHub</button>
+        <button class="btn" id="gh-off">Desligar</button>
+        <span id="gh-msg" class="sub" style="margin:0"></span>
+      </div>
+      <p style="margin-top:14px">Também podes fazer uma cópia de segurança das simulações:</p>
+      <div class="row">
+        <button class="btn" id="exp">Exportar (JSON)</button>
+        <label class="btn" style="display:inline-block">Importar (JSON)<input type="file" id="imp" accept="application/json,.json" hidden></label>
+      </div>
+    </details>
+  </section>
+
+  <footer id="foot">Simulação para fins de estudo. Não inclui taxas, câmbio nem impostos. Não é aconselhamento financeiro.</footer>
+</main>
+<script src="js/sim.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const money = (v, d=2) => v == null || !isFinite(v) ? "–" : (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("pt-PT", {minimumFractionDigits:d, maximumFractionDigits:d});
+const signed = (v, d=2) => v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("pt-PT", {minimumFractionDigits:d, maximumFractionDigits:d});
+const pct = v => v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v*100).toLocaleString("pt-PT", {minimumFractionDigits:2, maximumFractionDigits:2}) + "%";
+const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
+const dfmt = (s, o={day:"2-digit", month:"short", year:"numeric"}) => new Date(s + "T00:00:00Z").toLocaleDateString("pt-PT", {...o, timeZone:"UTC"});
+const tms = s => Date.parse(s + "T00:00:00Z");
+
+let ORDERS = [], PRICES = {}, LAST = null;
+
+/* Série de preços conhecidos de um ticker: [[data, preço], ...] ordenada */
+function priceSeries(sym){
+  return PRICES[sym] || [];
+}
+
+function position(o){
+  const all = priceSeries(o.s).filter(([d]) => d > o.date); // o dia de entrada usa o preço de compra
+  const pts = [[o.date, o.price], ...all];
+  const cur = pts[pts.length - 1][1];
+  const cost = o.qty * o.price, value = o.qty * cur;
+  return { ...o, pts, cur, curDate: pts[pts.length-1][0], cost, value, pl: value - cost, plp: value / cost - 1 };
+}
+
+/* Gráfico de linha com eixo temporal e linha de referência (custo) */
+function lineChart(el, pts, ref, opts={}){
+  const H = opts.h || 220, W = el.clientWidth || 600, m = {l:6, r:62, t:10, b:22};
+  if (pts.length < 2){
+    el.innerHTML = `<div class="empty">${opts.emptyMsg || "O gráfico aparece a partir da próxima atualização de mercado."}</div>`;
+    return;
+  }
+  const xs = pts.map(p => tms(p[0])), ys = pts.map(p => p[1]), rs = pts.map((_,i) => ref[i]);
+  let lo = Math.min(...ys, ...rs), hi = Math.max(...ys, ...rs); const pad = (hi-lo)*0.08 || hi*0.02 || 1; lo -= pad; hi += pad;
+  const x0 = xs[0], x1 = xs[xs.length-1] === x0 ? x0 + 864e5 : xs[xs.length-1];
+  const X = t => m.l + (t - x0) * (W - m.l - m.r) / (x1 - x0);
+  const Y = v => m.t + (hi - v) * (H - m.t - m.b) / (hi - lo);
+  const raw = (hi-lo)/4, mag = Math.pow(10, Math.floor(Math.log10(raw))), st = [1,2,2.5,5,10].map(s=>s*mag).find(s=>s>=raw);
+  let g = "";
+  for (let v = Math.ceil(lo/st)*st; v <= hi; v += st)
+    g += `<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${W-m.r+6}" y="${Y(v)+4}" font-size="11" fill="var(--muted)">${money(v, v>=1000?0:2)}</text>`;
+  const nt = Math.min(4, pts.length);
+  for (let k = 0; k < nt; k++){ const t = x0 + (x1-x0)*k/(nt-1||1);
+    g += `<text x="${X(t)}" y="${H-6}" font-size="11" fill="var(--muted)" text-anchor="${k===0?"start":k===nt-1?"end":"middle"}">${new Date(t).toLocaleDateString("pt-PT",{day:"2-digit",month:"short",timeZone:"UTC"})}</text>`; }
+  // referência em degrau (o investido só muda quando entra uma nova compra)
+  let rp = `M${X(xs[0])},${Y(rs[0])}`; for (let i=1;i<xs.length;i++) rp += `H${X(xs[i])}V${Y(rs[i])}`;
+  const vp = xs.map((t,i)=>`${i?"L":"M"}${X(t).toFixed(1)},${Y(ys[i]).toFixed(1)}`).join("");
+  const dots = pts.length <= 40 ? xs.map((t,i)=>`<circle cx="${X(t)}" cy="${Y(ys[i])}" r="2.5" fill="var(--s1)"/>`).join("") : "";
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="height:${H}px">${g}
+    <path d="${rp}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="4 3"/>
+    <path d="${vp}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>${dots}
+    <line class="xh" y1="${m.t}" y2="${H-m.b}" stroke="var(--axis)" visibility="hidden"/>
+    <circle class="xd" r="4.5" fill="var(--s1)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+    <rect x="0" y="0" width="${W}" height="${H}" fill="transparent" class="hit"/></svg><div class="tip"></div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = el.querySelector(".xh"), xd = el.querySelector(".xd");
+  const move = e => {
+    const r = svg.getBoundingClientRect(), px = (e.clientX - r.left) * W / r.width;
+    let j = 0, best = Infinity; xs.forEach((t,i)=>{ const d = Math.abs(X(t)-px); if (d < best){ best = d; j = i; } });
+    xh.setAttribute("x1", X(xs[j])); xh.setAttribute("x2", X(xs[j])); xh.setAttribute("visibility","visible");
+    xd.setAttribute("cx", X(xs[j])); xd.setAttribute("cy", Y(ys[j])); xd.setAttribute("visibility","visible");
+    const d = ys[j] - rs[j];
+    tip.innerHTML = `<b>${dfmt(pts[j][0])}</b>${opts.label ? opts.label(j) : ""}<div>Valor: ${money(ys[j])}</div><div>${opts.refName || "Investido"}: ${money(rs[j])}</div><div class="${cls(d)}">Resultado: ${signed(d)} (${pct(ys[j]/rs[j]-1)})</div>`;
+    tip.style.display = "block";
+    const left = X(xs[j]) * r.width / W, tw = tip.offsetWidth;
+    tip.style.left = Math.max(0, Math.min(r.width - tw, left + (left > r.width/2 ? -tw-12 : 12))) + "px"; tip.style.top = "6px";
+  };
+  const hit = el.querySelector(".hit");
+  hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move);
+  hit.addEventListener("pointerleave", () => { tip.style.display="none"; xh.setAttribute("visibility","hidden"); xd.setAttribute("visibility","hidden"); });
+}
+
+function render(){
+  const P = ORDERS.map(position);
+  if (!P.length){
+    $("kpis").innerHTML = "";
+    $("pf-chart").innerHTML = `<div class="empty">Ainda não há simulações. Vai a <a href="oportunidades.html">Oportunidades</a> e carrega em <b>Simular</b> numa ação.</div>`;
+    $("positions").innerHTML = ""; return;
+  }
+  const inv = P.reduce((a,p)=>a+p.cost,0), val = P.reduce((a,p)=>a+p.value,0), pl = val - inv;
+  const best = [...P].sort((a,b)=>b.plp-a.plp)[0];
+  $("kpis").innerHTML = [
+    [money(inv), "Investido"],
+    [money(val), "Valor atual"],
+    [`<span class="${cls(pl)}">${signed(pl)}</span>`, `Resultado (<span class="${cls(pl)}">${pct(pl/inv)}</span>)`],
+    [`${P.length}`, `Posições · melhor: ${best.s} ${pct(best.plp)}`],
+  ].map(([v,l])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+
+  // evolução da carteira: em cada data, soma das posições já abertas (último preço conhecido)
+  const dates = [...new Set(P.flatMap(p => p.pts.map(x => x[0])))].sort();
+  const pfPts = [], pfRef = [];
+  for (const d of dates){
+    let v = 0, c = 0;
+    for (const p of P){ if (p.date > d) continue;
+      let price = p.price; for (const [pd, pp] of p.pts){ if (pd <= d) price = pp; else break; }
+      v += p.qty * price; c += p.cost; }
+    pfPts.push([d, v]); pfRef.push(c);
+  }
+  lineChart($("pf-chart"), pfPts, pfRef, {h: 240});
+
+  const sort = $("sort").value;
+  const S = [...P].sort((a,b) => sort==="plp" ? b.plp-a.plp : sort==="plw" ? a.plp-b.plp : sort==="val" ? b.value-a.value : (b.created||"").localeCompare(a.created||""));
+  $("positions").innerHTML = S.map(p => `<div class="pos" data-id="${p.id}">
+    <div class="hd"><div><div class="tk">${p.s}</div><div class="nm">${p.n || ""}</div></div>
+      <div class="pl ${cls(p.pl)}"><b>${pct(p.plp)}</b>${signed(p.pl)}</div></div>
+    <dl>
+      <dt>Entrada</dt><dd>${dfmt(p.date)}</dd>
+      <dt>Ações × preço</dt><dd>${p.qty.toLocaleString("pt-PT")} × ${money(p.price)}</dd>
+      <dt>Investido</dt><dd>${money(p.cost)}</dd>
+      <dt>Preço atual</dt><dd>${money(p.cur)} <span class="mut">${dfmt(p.curDate,{day:"2-digit",month:"short"})}</span></dd>
+      <dt>Valor atual</dt><dd><b>${money(p.value)}</b></dd>
+    </dl>
+    <div class="chart" id="c-${p.id}"></div>
+    <div class="ft"><span>${p.pts.length - 1} atualização(ões) desde a entrada</span><span class="act"><button class="lnk danger" data-del="${p.id}">Remover</button></span></div>
+  </div>`).join("");
+  for (const p of S)
+    lineChart(document.getElementById("c-" + p.id), p.pts.map(([d,pr]) => [d, p.qty*pr]), p.pts.map(() => p.cost),
+      {h: 150, refName: "Custo", label: j => `<div>Preço: ${money(p.pts[j][1])}</div>`,
+       emptyMsg: "Ainda sem atualizações de preço desde a entrada."});
+}
+
+function bindPositions(){
+  $("positions").addEventListener("click", async e => {
+    const del = e.target.closest("[data-del]"), yes = e.target.closest("[data-yes]"), no = e.target.closest("[data-no]");
+    if (del){ del.parentElement.innerHTML = `Remover? <button class="lnk danger" data-yes="${del.dataset.del}">Sim</button> · <button class="lnk" data-no>Não</button>`; }
+    if (no) render();
+    if (yes){
+      yes.disabled = true;
+      try { ORDERS = await SimStore.remove(yes.dataset.yes); render(); }
+      catch(err){ $("msg").innerHTML = `<p class="err">${err.message}</p>`; }
+    }
+  });
+  $("sort").addEventListener("change", render);
+  let t; addEventListener("resize", () => { clearTimeout(t); t = setTimeout(render, 150); });
+}
+
+function bindSync(){
+  const g = SimStore.github(), guess = SimStore.guessRepo();
+  $("gh-owner").value = (g && g.owner) || guess.owner; $("gh-repo").value = (g && g.repo) || guess.repo; $("gh-branch").value = (g && g.branch) || "main";
+  const showMode = () => { $("mode").textContent = SimStore.mode()==="github" ? "Sincronizado com o GitHub" : "Só neste navegador"; };
+  showMode();
+  $("gh-save").addEventListener("click", async () => {
+    const cfg = {owner: $("gh-owner").value.trim(), repo: $("gh-repo").value.trim(), branch: $("gh-branch").value.trim() || "main", token: $("gh-token").value.trim() || (g && g.token)};
+    if (!cfg.owner || !cfg.repo || !cfg.token){ $("gh-msg").textContent = "Preenche o utilizador, o repositório e o token."; return; }
+    const local = await SimStore.load();
+    SimStore.setGithub(cfg); $("gh-msg").textContent = "A ligar…";
+    try {
+      const remote = await SimStore.load();
+      // juntar as ordens que existiam só neste navegador
+      const ids = new Set(remote.map(o=>o.id)), merged = [...remote, ...local.filter(o=>!ids.has(o.id))];
+      if (merged.length !== remote.length) await SimStore.save(merged, "Simulação: ordens importadas de um navegador");
+      ORDERS = merged; $("gh-token").value = ""; $("gh-msg").textContent = `Ligado. ${merged.length} simulações no repositório.`;
+      showMode(); render();
+    } catch(err){ SimStore.setGithub(null); showMode(); $("gh-msg").textContent = err.message; }
+  });
+  $("gh-off").addEventListener("click", () => { SimStore.setGithub(null); showMode(); $("gh-msg").textContent = "Desligado. As simulações continuam guardadas neste navegador."; });
+  $("exp").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(ORDERS, null, 1)], {type: "application/json"});
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "simulacoes.json"; a.click();
+  });
+  $("imp").addEventListener("change", async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const inc = JSON.parse(await f.text()); if (!Array.isArray(inc)) throw new Error("ficheiro inválido");
+      const ids = new Set(ORDERS.map(o=>o.id)), merged = [...ORDERS, ...inc.filter(o=>o && o.id && o.s && !ids.has(o.id))];
+      await SimStore.save(merged, "Simulação: importação"); ORDERS = merged; render();
+      $("gh-msg").textContent = `Importadas ${merged.length - ids.size} simulações.`;
+    } catch(err){ $("gh-msg").textContent = "Erro ao importar: " + err.message; }
+    e.target.value = "";
+  });
+}
+
+async function load(){
+  // preços: histórico (uma coluna por atualização) + últimos fundamentais
+  const get = async url => { try { const r = await fetch(url + "?v=" + Date.now()); return r.ok ? r.json() : null; } catch { return null; } };
+  const [H, F] = await Promise.all([get("data/history.json"), get("data/fundamentals.json")]);
+  if (H && H.dates) for (const [s, arr] of Object.entries(H.prices || {}))
+    PRICES[s] = arr.map((v,i) => [H.dates[i], v]).filter(x => x[1] != null);
+  if (F && F.stocks){
+    const d = F.updated.slice(0,10); LAST = F.updated;
+    for (const x of F.stocks){ if (!x.p) continue; const a = PRICES[x.s] ||= [];
+      if (!a.length || a[a.length-1][0] < d) a.push([d, x.p]); else if (a[a.length-1][0] === d) a[a.length-1][1] = x.p; }
+  }
+  if (LAST) $("updated").textContent = "Última atualização de preços: " + new Date(LAST).toLocaleString("pt-PT",{dateStyle:"medium",timeStyle:"short"}) + ".";
+  if (!F) $("msg").innerHTML = `<p class="err">Sem preços atuais (data/fundamentals.json). Os resultados ficam iguais ao preço de entrada até à próxima atualização.</p>`;
+  try { ORDERS = await SimStore.load(); }
+  catch(err){ ORDERS = JSON.parse(localStorage.getItem("sim.orders") || "[]"); $("msg").innerHTML = `<p class="err">${err.message} A mostrar as simulações guardadas neste navegador.</p>`; }
+  bindPositions(); bindSync(); render();
+}
+load();
+</script>
+</body>
+</html>
