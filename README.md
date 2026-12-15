@@ -34,6 +34,12 @@ Duas páginas estáticas (GitHub Pages):
 - **Onde ficam as ordens:** por omissão, só no navegador. Em "Guardar e sincronizar" podes ligar ao GitHub com um token *fine-grained*, com acesso só a este repositório e permissão *Contents: Read and write*. As ordens passam a ser gravadas em `data/simulacoes.json` e ficam iguais no telemóvel e no PC.
 - Como a página grava no repositório, faz sempre `git pull` antes de correres os scripts no teu computador.
 
+## App instalável (PWA)
+
+- O site pode ser instalado como app no telemóvel e no PC. No Chrome, Edge ou Android, usa o botão **⤓ Instalar app** na barra de navegação ou o ícone de instalação na barra de endereço. No iPhone ou iPad, abre no Safari e escolhe **Partilhar → Adicionar ao ecrã principal**.
+- Abre sem rede, com os últimos dados que viste (`sw.js`). As páginas e os dados vêm sempre primeiro da rede, por isso estão atualizados quando há ligação.
+- Ficheiros: `manifest.json`, `sw.js`, `js/pwa.js` e a pasta `icons/`. Se alterares `js/sim.js` ou `js/pwa.js`, sobe a versão (`VERSION`) no topo do `sw.js` para os telemóveis receberem a nova versão.
+
 ## Dados
 
 Os dados são atualizados automaticamente todos os dias úteis por uma GitHub Action. Não é preciso servidor nem chaves de API.
