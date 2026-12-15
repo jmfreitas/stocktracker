@@ -91,10 +91,15 @@ class TablesParser(HTMLParser):
 
 
 def wiki_table(page, min_rows):
+    return html_table("https://en.wikipedia.org/wiki/" + page, min_rows)
+
+
+def html_table(url, min_rows):
     """Devolve {ticker: {n, sec}} da tabela de componentes de uma página da Wikipedia.
     Escolhe a tabela com id "constituents" ou, se não existir, a maior tabela com uma coluna de tickers."""
+    page = url
     p = TablesParser()
-    p.feed(get("https://en.wikipedia.org/wiki/" + page))
+    p.feed(get(url))
 
     def ticker_col(head):
         for i, h in enumerate(head):
@@ -123,7 +128,7 @@ def wiki_table(page, min_rows):
                 return i
         return None
 
-    ci_name, ci_sec = col("security", "company"), col("gics sector", "sector", "industry")
+    ci_name, ci_sec = col("security", "company", "name"), col("gics sector", "sector", "industry")
     out = {}
     for r in body:
         if len(r) <= ci_sym:
@@ -177,6 +182,17 @@ def nasdaq_official():
     return out
 
 
+def nasdaq_manual():
+    """Lista manual: data/nasdaq100.txt, um ticker por linha (linhas começadas por # são ignoradas)."""
+    path = os.path.join(ROOT, "data", "nasdaq100.txt")
+    with open(path, encoding="utf-8") as f:
+        syms = [l.split("#")[0].strip().upper().replace(".", "-") for l in f]
+    out = {s: {"n": s, "sec": ""} for s in syms if s}
+    if len(out) < 80:
+        raise RuntimeError(f"só {len(out)} tickers no ficheiro")
+    return out
+
+
 ICB_TO_GICS = {
     "Technology": "Information Technology", "Telecommunications": "Communication Services",
     "Basic Materials": "Materials", "Health Care": "Health Care", "Financials": "Financials",
@@ -199,7 +215,11 @@ def load_universe():
             return prev
         raise
     ndx = {}
-    for nome, fn in (("API da Nasdaq", nasdaq_official), ("Wikipedia", lambda: wiki_table("Nasdaq-100", 80))):
+    for nome, fn in (("API da Nasdaq", nasdaq_official),
+                     ("Slickcharts", lambda: html_table("https://www.slickcharts.com/nasdaq100", 80)),
+                     ("StockAnalysis", lambda: html_table("https://stockanalysis.com/list/nasdaq-100-stocks/", 80)),
+                     ("ficheiro data/nasdaq100.txt", nasdaq_manual),
+                     ("Wikipedia", lambda: wiki_table("Nasdaq-100", 80))):
         try:
             ndx = fn()
             print(f"Nasdaq-100 via {nome}: {len(ndx)} ações")
