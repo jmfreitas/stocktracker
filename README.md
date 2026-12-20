@@ -44,6 +44,18 @@ Duas páginas estáticas (GitHub Pages):
 - **Onde ficam as ordens:** por omissão, só no navegador. Em "Guardar e sincronizar" podes ligar ao GitHub com um token *fine-grained*, com acesso só a este repositório e permissão *Contents: Read and write*. As ordens passam a ser gravadas em `data/simulacoes.json` e ficam iguais no telemóvel e no PC.
 - Como a página grava no repositório, faz sempre `git pull` antes de correres os scripts no teu computador.
 
+## Conflitos nos dados depois de um `git pull`
+
+Se correres os scripts no PC e a Action correr antes de fazeres pull, o `git pull` dá conflito nos ficheiros de `data/`. Resolve-se assim:
+
+```
+python scripts/merge_data.py
+git commit --no-edit
+git push
+```
+
+O script junta os dois lados: o histórico fica com as datas de ambos e os fundamentais ficam com a versão mais recente. Para evitar o problema, faz `git pull` **antes** de correres os scripts no PC.
+
 ## App instalável (PWA)
 
 - O site pode ser instalado como app no telemóvel e no PC. No Chrome, Edge ou Android, usa o botão **⤓ Instalar app** na barra de navegação ou o ícone de instalação na barra de endereço. No iPhone ou iPad, abre no Safari e escolhe **Partilhar → Adicionar ao ecrã principal**.
