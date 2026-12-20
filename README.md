@@ -26,6 +26,16 @@ Duas páginas estáticas (GitHub Pages):
 - A página compara os dados atuais com a fotografia escolhida em "Comparar com". Mostra as ações que **entraram** e **saíram** da lista com os filtros atuais, e porquê. Mostra também as maiores **subidas** e **descidas** de preço, os **preços-alvo revistos** e as mudanças de **consenso**.
 - Na tabela há as colunas **Δ preço**, **Δ alvo** e **Δ posição** (subida ou descida no ranking por potencial), e a etiqueta **Novo**.
 
+## Bolsa portuguesa
+
+- Todas as páginas têm um seletor **EUA | Portugal** no topo. A escolha fica guardada no navegador (também funciona com `?m=pt` no endereço).
+- **Radar:** PSI e Euro Stoxx 50. O calendário tem as decisões do BCE, a inflação da zona euro (IHPC), os feriados da Euronext Lisboa e as sessões curtas de 24 e 31 de dezembro. Como não há um índice de volatilidade português gratuito, usa-se o VIX como referência global.
+- **Oportunidades:** as 16 empresas do PSI. Os filtros por omissão são mais largos (mínimo de 3 analistas e capitalização qualquer), porque há menos analistas a cobrir cada empresa.
+- **Simulação:** cada ordem guarda o mercado e a moeda. A página mostra as posições do mercado escolhido, em euros ou em dólares.
+- **Dados:** os mesmos scripts geram `data/pt/` (`market.json`, `fundamentals.json`, `history.json`, `snapshots/`). Se a parte portuguesa falhar, a parte americana não é afetada.
+- **Composição do PSI:** está em `scripts/fetch_fundamentals.py` (`PT_DEFAULT`). Para mudar sem mexer no código, cria `data/pt/tickers.txt` com linhas `TICKER.LS;Nome;Setor`. O PSI é revisto em março (revisão anual) e trimestralmente em junho, setembro e dezembro.
+- **Datas do BCE e do IHPC:** estão em `FIXED_EVENTS_PT` no `index.html`. As decisões do BCE de 2027 estão todas incluídas. Do IHPC só estava publicada a estimativa de janeiro de 2027: acrescentar as restantes quando o Eurostat as publicar.
+
 ## Simulação
 
 - Em **Oportunidades**, o botão **Simular** ao lado de cada ação abre uma ordem de compra virtual. Escolhes a data de entrada, o preço (preenchido com o último preço) e o número de ações ou o montante. O custo total aparece sem taxas.

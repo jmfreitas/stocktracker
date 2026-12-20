@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stock Tracker">
 <script src="js/pwa.js" defer></script>
+<script src="js/market.js"></script>
 <title>Radar de Liquidações · S&amp;P 500 e Nasdaq 100</title>
 <style>
 :root {
@@ -112,7 +113,7 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 <main>
   <nav class="tabs" style="margin-bottom:14px"><a class="tab" aria-pressed="true" href="index.html" style="text-decoration:none">Radar de liquidações</a><a class="tab" aria-pressed="false" href="oportunidades.html" style="text-decoration:none">Oportunidades</a><a class="tab" aria-pressed="false" href="simulacao.html" style="text-decoration:none">Simulação</a></nav>
   <h1>Radar de Liquidações</h1>
-  <p class="sub">S&amp;P 500 e Nasdaq 100: patamares onde se acumulam stops e chamadas de margem, e as datas em que o risco costuma subir. <span id="updated"></span></p>
+  <p class="sub"><span id="mkt-desc">S&amp;P 500 e Nasdaq 100</span>: patamares onde se acumulam stops e chamadas de margem, e as datas em que o risco costuma subir. <span id="updated"></span></p>
   <div id="demo"></div>
 
   <section class="card" id="risk-card">
@@ -128,10 +129,7 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
   </section>
 
   <section class="card">
-    <div class="tabs" id="idx-tabs">
-      <button class="tab" data-k="SPX" aria-pressed="true">S&amp;P 500</button>
-      <button class="tab" data-k="NDX" aria-pressed="false">Nasdaq 100</button>
-    </div>
+    <div class="tabs" id="idx-tabs"></div>
     <div class="row">
       <div><span class="hero" id="last">–</span><span class="chg" id="chg"></span></div>
       <div class="tabs" id="range-tabs" style="margin:0">
@@ -156,7 +154,7 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
       <table class="ladder" id="ladder"></table>
     </section>
     <section class="card">
-      <h2>Volatilidade (VIX)</h2>
+      <h2 id="vix-title">Volatilidade (VIX)</h2>
       <div class="kpis" id="vix-kpis"></div>
       <p class="sub" id="vix-note" style="margin:10px 0 0"></p>
       <h3 style="margin-top:14px">Contexto do índice</h3>
@@ -175,7 +173,7 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
       <summary>Como ler esta página</summary>
       <p><b>Patamares:</b> médias de 50 e 200 sessões, mínimos de 20, 60 e 250 sessões, e números redondos. É nestes níveis que se juntam muitos stops e gatilhos de fundos sistemáticos. Quando o preço os quebra, as vendas podem acelerar.</p>
       <p><b>VIX:</b> abaixo de 15 o mercado está calmo, entre 20 e 30 está tenso e acima de 30 está em stress. Quando o VIX supera o VIX a 3 meses (curva invertida), o mercado está a pagar mais pela proteção imediata. É um sinal clássico de pânico.</p>
-      <p><b>Calendário:</b> vencimento de opções (3.ª sexta-feira) e, sobretudo, o <i>triple witching</i> trimestral. Junta ainda a decisão da Fed, os dados de inflação (CPI), o fim do trimestre e as sessões de pouca liquidez. A abertura a seguir a uma queda de 2% ou mais também é assinalada, porque é aí que se executam muitas chamadas de margem.</p>
+      <p><b>Calendário:</b> vencimento de opções (3.ª sexta-feira) e, sobretudo, o <i>triple witching</i> trimestral. Junta ainda a decisão do banco central (Fed nos EUA, BCE na zona euro), os dados de inflação (CPI nos EUA, IHPC na zona euro), o fim do trimestre e as sessões de pouca liquidez. A abertura a seguir a uma queda de 2% ou mais também é assinalada, porque é aí que se executam muitas chamadas de margem.</p>
       <p><b>Limites:</b> não existem dados públicos de liquidações nas ações, como há nas cripto. Esta página mostra os níveis e as datas em que o risco é maior, não quando vai haver liquidações. Não é aconselhamento financeiro.</p>
     </details>
   </section>
@@ -186,7 +184,7 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 <script>
 /* ====== EVENTOS COM DATA FIXA (atualizar 1× por ano) ======
    Fontes: federalreserve.gov (calendário FOMC, revisto a 12/11/2026) e bls.gov (calendário do CPI). */
-const FIXED_EVENTS = [
+const FIXED_EVENTS_US = [
   // FOMC: dia do anúncio (19:00 Lisboa no inverno, 2.º dia da reunião)
   ["2026-12-09","fomc"],["2027-01-27","fomc"],["2027-03-17","fomc"],["2027-04-28","fomc"],
   ["2027-06-09","fomc"],["2027-07-28","fomc"],["2027-09-15","fomc"],["2027-11-17","fomc"],
@@ -196,6 +194,16 @@ const FIXED_EVENTS = [
   ["2027-05-12","cpi"],["2027-06-10","cpi"],["2027-07-14","cpi"],["2027-08-11","cpi"],["2027-09-14","cpi"],
   ["2027-10-14","cpi"],["2027-11-10","cpi"],["2027-12-10","cpi"],
 ];
+/* Zona euro. Fontes: ecb.europa.eu (calendário do Conselho do BCE 2027) e o calendário de estatísticas do BCE/Eurostat.
+   BCE: dia da decisão (13:15 de Lisboa). IHPC: estimativa rápida da inflação (10:00 de Lisboa).
+   Só a estimativa de janeiro de 2027 estava publicada à data: acrescentar as restantes quando saírem. */
+const FIXED_EVENTS_PT = [
+  ["2027-02-04","ecb"],["2027-03-18","ecb"],["2027-04-29","ecb"],["2027-06-10","ecb"],
+  ["2027-07-22","ecb"],["2027-09-09","ecb"],["2027-10-28","ecb"],["2027-12-16","ecb"],
+  ["2027-01-06","hicp"],
+];
+const MK = window.Market || {id:"us", base:"data/", idx:[{k:"SPX",n:"S&P 500",step:100},{k:"NDX",n:"Nasdaq 100",step:500}], desc:"S&P 500 e Nasdaq 100"};
+const FIXED_EVENTS = MK.id === "pt" ? FIXED_EVENTS_PT : FIXED_EVENTS_US;
 
 const EVT = {
   "triple":  {t:"Triple witching", x:"Vencimento trimestral de opções e futuros. Grandes fluxos de cobertura e rolagem de posições.", imp:3},
@@ -203,9 +211,11 @@ const EVT = {
   "fomc":    {t:"Decisão da Fed (FOMC)", x:"Anúncio das taxas de juro, normalmente às 19:00 de Lisboa, seguido da conferência de imprensa.", imp:3},
   "fomc-strategy": {t:"Reunião da Fed (só estratégia)", x:"Sem decisão de taxas.", imp:1},
   "cpi":     {t:"Inflação EUA (CPI)", x:"Dado mais sensível para as expectativas de juros. Sai às 13:30 de Lisboa.", imp:3},
+  "ecb":     {t:"Decisão do BCE", x:"Taxas de juro da zona euro às 13:15 de Lisboa; conferência de imprensa 30 minutos depois.", imp:3},
+  "hicp":    {t:"Inflação zona euro (IHPC, estimativa rápida)", x:"Principal dado para as decisões do BCE. Sai às 10:00 de Lisboa.", imp:3},
   "qend":    {t:"Fim de trimestre", x:"Rebalanceamento de fundos de pensões e window dressing.", imp:2},
   "mend":    {t:"Fim de mês", x:"Rebalanceamento mensal de carteiras.", imp:1},
-  "half":    {t:"Sessão curta", x:"Fecha às 13:00 de Nova Iorque. Pouca liquidez.", imp:1},
+  "half":    {t:"Sessão curta", x: MK.id === "pt" ? "A Euronext fecha mais cedo (por volta das 13:05 de Lisboa). Pouca liquidez." : "Fecha às 13:00 de Nova Iorque. Pouca liquidez.", imp:1},
   "holiday": {t:"Bolsa fechada", x:"", imp:0},
   "thinweek":{t:"Semana de baixa liquidez", x:"Entre o Natal e o Ano Novo: pouca gente, movimentos exagerados.", imp:1},
   "postdrop":{t:"Abertura após queda forte", x:"As chamadas de margem emitidas ao fecho são executadas na abertura.", imp:3},
@@ -225,6 +235,12 @@ function easter(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e
 const holCache = {};
 function holidays(y){
   if (holCache[y]) return holCache[y];
+  if (MK.id === "pt"){ // Euronext: 1 jan, Sexta-feira Santa, Segunda-feira de Páscoa, 1 maio, 25 e 26 dez
+    const E = easter(y);
+    const all = [[D(y,1,1),"Ano Novo"],[addDays(E,-2),"Sexta-feira Santa"],[addDays(E,1),"Segunda-feira de Páscoa"],
+      [D(y,5,1),"Dia do Trabalhador"],[D(y,12,25),"Natal"],[D(y,12,26),"Dia de Santo Estêvão"]];
+    return holCache[y] = Object.fromEntries(all.filter(([d])=>d.getUTCDay()%6!==0).map(([d,n])=>[iso(d),n])); // só dias úteis
+  }
   const H = {}, obs = dt => { const w=dt.getUTCDay(); return w===6?addDays(dt,-1):w===0?addDays(dt,1):dt; };
   let ny=D(y,1,1); if(ny.getUTCDay()===0) ny=D(y,1,2); if(ny.getUTCDay()!==6) H[iso(ny)]="Ano Novo";
   H[iso(nthWeekday(y,1,1,3))]="Dia de Martin Luther King";
@@ -254,8 +270,9 @@ function buildEvents(fromDt, days, extra){
       const me = prevBiz(addDays(D(y,m+1,1),-1));
       push(me, m%3===0 ? "qend" : "mend");
     }
-    const tg = nthWeekday(y,11,4,4); push(addDays(tg,1),"half","Dia a seguir ao Thanksgiving.");
+    if (MK.id !== "pt"){ const tg = nthWeekday(y,11,4,4); push(addDays(tg,1),"half","Dia a seguir ao Thanksgiving."); }
     const xe = D(y,12,24); if (isBiz(xe)) push(xe,"half","Véspera de Natal.");
+    if (MK.id === "pt"){ const ye = D(y,12,31); if (isBiz(ye)) push(ye,"half","Véspera de Ano Novo."); }
     const tw = nextBiz(D(y,12,26)); push(tw,"thinweek");
   }
   for (const [s,k] of FIXED_EVENTS) push(fromIso(s),k);
@@ -306,12 +323,14 @@ function analyse(S, step){
 }
 
 /* ====== Render ====== */
-let DATA, state = {k:"SPX", r:252};
+let DATA, state = {k:MK.idx[0].k, r:252};
 const $ = id => document.getElementById(id);
-const STEP = {SPX:100, NDX:500};
+const STEP = Object.fromEntries(MK.idx.map(i=>[i.k,i.step]));
+const NAME = Object.fromEntries(MK.idx.map(i=>[i.k,i.n]));
+const [K1, K2] = MK.idx.map(i=>i.k);
 
 function renderRisk(){
-  const spx=analyse(DATA.series.SPX,STEP.SPX), ndx=analyse(DATA.series.NDX,STEP.NDX);
+  const spx=analyse(DATA.series[K1],STEP[K1]), ndx=analyse(DATA.series[K2],STEP[K2]);
   const vixS=DATA.series.VIX, v3S=DATA.series.VIX3M;
   const vix = vixS ? vixS.close.at(-1) : null, v3 = v3S ? v3S.close.at(-1) : null;
   const worstChg = Math.min(spx.chg, ndx.chg);
@@ -319,12 +338,12 @@ function renderRisk(){
   const soon = buildEvents(addDays(today,1), 5, []).filter(e=>EVT[e.k].imp>=2);
   const soonHigh = soon.filter(e=>EVT[e.k].imp===3);
   const F = [
-    ["S&P 500 abaixo da média de 200 sessões", spx.last<spx.ma200, 20],
-    ["S&P 500 abaixo da média de 50 sessões", spx.last<spx.ma50, 10],
-    [`Queda desde o máximo de 52 semanas: ${pct(spx.dd)}`, spx.dd<=-0.10?15:spx.dd<=-0.05?7:0, null],
+    [`${NAME[K1]} abaixo da média de 200 sessões`, spx.last<spx.ma200, 20],
+    [`${NAME[K1]} abaixo da média de 50 sessões`, spx.last<spx.ma50, 10],
+    [`${NAME[K1]}: queda desde o máximo de 52 semanas ${pct(spx.dd)}`, spx.dd<=-0.10?15:spx.dd<=-0.05?7:0, null],
     [`VIX em ${fmt(vix,1)}`, vix==null?0:vix>=30?25:vix>=20?12:0, null],
     ["Curva do VIX invertida (VIX acima do VIX3M)", vix!=null&&v3!=null&&vix>v3, 15],
-    [`Última sessão: S&P ${pct(spx.chg)}, Nasdaq ${pct(ndx.chg)}`, worstChg<=-0.02?15:worstChg<=-0.01?5:0, null],
+    [`Última sessão: ${NAME[K1]} ${pct(spx.chg)}, ${NAME[K2]} ${pct(ndx.chg)}`, worstChg<=-0.02?15:worstChg<=-0.01?5:0, null],
     [soon.length?`Eventos nos próximos 5 dias: ${soon.map(e=>EVT[e.k].t).join(", ")}`:"Sem eventos relevantes nos próximos 5 dias",
       Math.min(10, soonHigh.length*5 + (soon.length-soonHigh.length)*2), null],
   ].map(([label,cond,pts]) => ({label, pts: pts==null ? cond : (cond?pts:0), max: pts}));
@@ -376,13 +395,14 @@ function renderVix(){
   $("vix-note").textContent = v3==null ? "" : v>v3
     ? "Curva invertida: a proteção imediata está mais cara do que a de 3 meses. Este padrão costuma aparecer durante vendas em pânico."
     : `Curva normal (VIX ${fmt((v/v3)*100,0)}% do VIX3M). Acima de 100% fica invertida, sinal de stress.`;
+  if (MK.volNote) $("vix-note").textContent += " " + MK.volNote;
 }
 
 function renderCalendar(){
-  const spx = analyse(DATA.series.SPX,STEP.SPX), ndx = analyse(DATA.series.NDX,STEP.NDX);
+  const spx = analyse(DATA.series[K1],STEP[K1]), ndx = analyse(DATA.series[K2],STEP[K2]);
   const extra = [];
   const lastDt = fromIso(spx.date);
-  if (Math.min(spx.chg,ndx.chg) <= -0.02) extra.push({d:iso(nextBiz(lastDt)), k:"postdrop", note:`Última sessão: S&P ${pct(spx.chg)}, Nasdaq ${pct(ndx.chg)}.`});
+  if (Math.min(spx.chg,ndx.chg) <= -0.02) extra.push({d:iso(nextBiz(lastDt)), k:"postdrop", note:`Última sessão: ${NAME[K1]} ${pct(spx.chg)}, ${NAME[K2]} ${pct(ndx.chg)}.`});
   const now = new Date(), today = D(now.getFullYear(), now.getMonth()+1, now.getDate());
   const ev = buildEvents(today, 60, extra);
   const weekKey = s => { const d=fromIso(s); return iso(addDays(d, -((d.getUTCDay()+6)%7))); };
@@ -470,21 +490,28 @@ function renderAll(){
   $("updated").textContent = `Atualizado: ${u.toLocaleString("pt-PT",{dateStyle:"medium",timeStyle:"short"})}.`;
   if (DATA.demo) $("demo").innerHTML = `<div class="demo"><b>Dados de demonstração.</b> Valores simulados, só para ver o aspeto da página. No GitHub, os dados reais são atualizados todos os dias pela Action.</div>`;
   const srcs = Object.values(DATA.series).map(x=>`${x.name}: ${x.src||DATA.source}`).join(", ");
-  $("foot").textContent = `Fontes dos preços: ${srcs}. Datas da Fed: federalreserve.gov. CPI: bls.gov. Feriados calculados segundo as regras da NYSE. Informação, não aconselhamento financeiro.`;
+  $("foot").textContent = MK.id === "pt"
+    ? `Fontes dos preços: ${srcs}. Datas do BCE: ecb.europa.eu. Inflação: Eurostat/BCE. Feriados da Euronext Lisboa. Informação, não aconselhamento financeiro.`
+    : `Fontes dos preços: ${srcs}. Datas da Fed: federalreserve.gov. CPI: bls.gov. Feriados calculados segundo as regras da NYSE. Informação, não aconselhamento financeiro.`;
   renderRisk(); renderIndex(); renderVix(); renderCalendar();
 }
 
 async function load(){
   const emb = document.getElementById("embedded-data");
+  $("mkt-desc").textContent = MK.desc;
+  if (MK.id === "pt") $("vix-title").textContent = "Volatilidade (VIX, referência global)";
+  $("idx-tabs").innerHTML = MK.idx.map((i,n)=>`<button class="tab" data-k="${i.k}" aria-pressed="${n===0}">${i.n}</button>`).join("");
   try {
     if (emb) DATA = JSON.parse(emb.textContent);
-    else { const r = await fetch("data/market.json?v="+Date.now()); if(!r.ok) throw new Error(r.status); DATA = await r.json(); }
-    if (!DATA.series || !DATA.series.SPX || !DATA.series.NDX) throw new Error("dados incompletos");
+    else { const r = await fetch(MK.base+"market.json?v="+Date.now()); if(!r.ok) throw new Error(r.status); DATA = await r.json(); }
+    if (!DATA.series || !DATA.series[K1] || !DATA.series[K2]) throw new Error("dados incompletos");
     bindTabs("idx-tabs","k","k",s=>s); bindTabs("range-tabs","r","r",Number);
     renderAll();
     let t; addEventListener("resize", ()=>{ clearTimeout(t); t=setTimeout(renderIndex,150); });
   } catch(e){
-    $("risk-card").innerHTML = `<p class="err">Não foi possível carregar data/market.json (${e.message}). Corre a Action "Atualizar dados de mercado" no separador Actions do repositório.</p>`;
+    $("risk-card").innerHTML = MK.id === "pt"
+      ? `<p class="err">Ainda não há dados do mercado português (${MK.base}market.json: ${e.message}). Aparecem depois da próxima corrida de <code>scripts/fetch_data.py</code>, na Action ou no teu computador.</p>`
+      : `<p class="err">Não foi possível carregar data/market.json (${e.message}). Corre a Action "Atualizar dados de mercado" no separador Actions do repositório.</p>`;
   }
 }
 load();

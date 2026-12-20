@@ -27,6 +27,20 @@ OUT = os.path.join(ROOT, "data", "fundamentals.json")
 HIST = os.path.join(ROOT, "data", "history.json")
 SNAPDIR = os.path.join(ROOT, "data", "snapshots")
 KEEP_SNAPS = 60  # fotografias guardadas (uma por dia)
+PT_DIR = os.path.join(ROOT, "data", "pt")
+
+# Bolsa portuguesa: as 16 empresas do PSI (composição sem alterações na revisão de dezembro de 2026).
+# Para mudar a lista sem mexer no código, cria data/pt/tickers.txt com linhas "TICKER.LS;Nome;Setor".
+PT_DEFAULT = [
+    ("BCP.LS", "Banco Comercial Português", "Financials"), ("EDP.LS", "EDP", "Utilities"),
+    ("GALP.LS", "Galp Energia", "Energy"), ("EDPR.LS", "EDP Renováveis", "Utilities"),
+    ("SON.LS", "Sonae", "Consumer Staples"), ("JMT.LS", "Jerónimo Martins", "Consumer Staples"),
+    ("NOS.LS", "NOS", "Communication Services"), ("NVG.LS", "The Navigator Company", "Materials"),
+    ("RENE.LS", "REN", "Utilities"), ("CTT.LS", "CTT Correios de Portugal", "Industrials"),
+    ("EGL.LS", "Mota-Engil", "Industrials"), ("COR.LS", "Corticeira Amorim", "Materials"),
+    ("ALTR.LS", "Altri", "Materials"), ("SEM.LS", "Semapa", "Materials"),
+    ("IBS.LS", "Ibersol", "Consumer Discretionary"), ("TDSA.LS", "Teixeira Duarte", "Industrials"),
+]
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 
 jar = http.cookiejar.CookieJar()
@@ -344,16 +358,15 @@ def fetch_one(sym):
     }
 
 
-def main():
+def run_us():
     uni = load_universe()
-    refresh_crumb()
     syms = sorted(uni)
     # teste rápido: se a Yahoo estiver a bloquear este servidor, desistir já em vez de gastar 20 minutos
     probe = [s for s in ("AAPL", "MSFT", "JNJ", "XOM", "JPM") if s in uni] or syms[:5]
     if not any(fetch_one(s) for s in probe):
         print("ERRO: a Yahoo está a recusar os pedidos deste servidor (provavelmente erro 429).")
         print("Alternativa: corre `python scripts/fetch_fundamentals.py` no teu computador e faz commit de data/.")
-        sys.exit(1)
+        return False
     stocks, done = [], 0
     with cf.ThreadPoolExecutor(max_workers=2) as ex:
         for sym, d in zip(syms, ex.map(fetch_one, syms)):
@@ -367,10 +380,10 @@ def main():
             if done % 100 == 0:
                 print(f"  {done}/{len(syms)}")
     ok = len(stocks)
-    print(f"Com dados: {ok}/{len(syms)}")
+    print(f"EUA com dados: {ok}/{len(syms)}")
     if ok < len(syms) * 0.5:
         print("ERRO: demasiadas falhas, ficheiro anterior mantido.")
-        sys.exit(1)
+        return False
     out = {"updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
            "source": "Yahoo Finance (consenso de analistas) / Wikipedia (composição dos índices)",
            "stocks": stocks}
@@ -378,12 +391,61 @@ def main():
         json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
     update_history(stocks)
     save_snapshot(out)
+    return True
 
 
-def save_snapshot(out):
+def pt_universe():
+    path = os.path.join(PT_DIR, "tickers.txt")
+    rows = PT_DEFAULT
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            rows = [tuple((l.split("#")[0].split(";") + ["", ""])[:3]) for l in f if l.split("#")[0].strip()]
+        rows = [(a.strip().upper(), b.strip() or a.strip(), c.strip()) for a, b, c in rows]
+    return {s: {"n": n, "sec": sec, "idx": ["PSI"]} for s, n, sec in rows}
+
+
+def run_pt():
+    uni = pt_universe()
+    stocks = []
+    for sym in sorted(uni):
+        d = fetch_one(sym)
+        if d and d.get("p"):
+            ysec = d.pop("ysec", None)
+            row = {"s": sym, **uni[sym], **d}
+            if not row.get("sec") and ysec:
+                row["sec"] = ysec
+            stocks.append(row)
+    print(f"Portugal com dados: {len(stocks)}/{len(uni)}")
+    if len(stocks) < len(uni) * 0.5:
+        print("Aviso: dados de Portugal não atualizados (ficheiro anterior mantido).")
+        return False
+    os.makedirs(PT_DIR, exist_ok=True)
+    out = {"updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+           "source": "Yahoo Finance (consenso de analistas) / Euronext (composição do PSI)",
+           "currency": "EUR", "stocks": stocks}
+    with open(os.path.join(PT_DIR, "fundamentals.json"), "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, separators=(",", ":"))
+    update_history(stocks, os.path.join(PT_DIR, "history.json"))
+    save_snapshot(out, os.path.join(PT_DIR, "snapshots"))
+    return True
+
+
+def main():
+    refresh_crumb()
+    us_ok = run_us()
+    try:
+        run_pt()
+    except Exception as e:
+        print("Aviso: Portugal falhou:", e)
+    if not us_ok:
+        sys.exit(1)
+
+
+def save_snapshot(out, snapdir=None):
     """Guarda uma fotografia desta atualização em data/snapshots/AAAA-MM-DD.json (substitui a do mesmo dia)
     e mantém só as últimas KEEP_SNAPS. A página Oportunidades usa-as para mostrar o que mudou."""
     import re
+    SNAPDIR = snapdir or globals()["SNAPDIR"]
     day = out["updated"][:10]
     os.makedirs(SNAPDIR, exist_ok=True)
     slim = {"updated": out["updated"], "stocks": [{k: v for k, v in x.items() if k != "cur"} for x in out["stocks"]]}
@@ -401,9 +463,10 @@ def save_snapshot(out):
     print(f"Fotografia {day} guardada ({len(days)} no histórico)")
 
 
-def update_history(stocks):
+def update_history(stocks, hist=None):
     """Acrescenta os preços desta atualização a data/history.json (uma coluna por data).
     Se já houver uma coluna com a data de hoje, é substituída. Usado pela página Simulação."""
+    HIST = hist or globals()["HIST"]
     today = dt.datetime.now(dt.timezone.utc).date().isoformat()
     h = {"dates": [], "prices": {}}
     if os.path.exists(HIST):

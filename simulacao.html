@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stock Tracker">
 <script src="js/pwa.js" defer></script>
+<script src="js/market.js"></script>
 <title>Simulação · carteira virtual</title>
 <style>
 :root {
@@ -85,8 +86,9 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 <main>
   <nav><a href="index.html">Radar de liquidações</a><a href="oportunidades.html">Oportunidades</a><a href="simulacao.html" class="on">Simulação</a></nav>
   <h1>Simulação</h1>
-  <p class="sub">Carteira virtual com as compras simuladas a partir da página Oportunidades. Os valores atualizam-se a cada atualização de mercado, sem taxas nem impostos. <span id="updated"></span></p>
+  <p class="sub">Carteira virtual com as compras simuladas a partir da página Oportunidades. Mostra as posições do mercado escolhido (<span id="mkt-label">EUA</span>), em <span id="mkt-cur">dólares</span>. Os valores atualizam-se a cada atualização de mercado, sem taxas nem impostos. <span id="updated"></span></p>
   <div id="msg"></div>
+  <p class="sub" id="other"></p>
 
   <section class="card">
     <div class="kpis" id="kpis"></div>
@@ -133,8 +135,11 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 <script src="js/sim.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const money = (v, d=2) => v == null || !isFinite(v) ? "–" : (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("pt-PT", {minimumFractionDigits:d, maximumFractionDigits:d});
-const signed = (v, d=2) => v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("pt-PT", {minimumFractionDigits:d, maximumFractionDigits:d});
+const MK = window.Market || {id:"us", base:"data/", cur:"USD", label:"EUA", money:null};
+const money = (v, d=2) => MK.money ? MK.money(v, d) : (v == null || !isFinite(v) ? "–" : (v < 0 ? "−" : "") + "$" + Math.abs(v).toLocaleString("pt-PT", {minimumFractionDigits:d, maximumFractionDigits:d}));
+const signed = (v, d=2) => v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : "") + money(v, d);
+const tk = s => s.replace(/\.LS$/, "");
+const mine = o => (o.m || "us") === MK.id; // ordens antigas (sem mercado) são dos EUA
 const pct = v => v == null || !isFinite(v) ? "–" : (v > 0 ? "+" : v < 0 ? "−" : "") + Math.abs(v*100).toLocaleString("pt-PT", {minimumFractionDigits:2, maximumFractionDigits:2}) + "%";
 const cls = v => v > 0 ? "up" : v < 0 ? "down" : "";
 const dfmt = (s, o={day:"2-digit", month:"short", year:"numeric"}) => new Date(s + "T00:00:00Z").toLocaleDateString("pt-PT", {...o, timeZone:"UTC"});
@@ -202,10 +207,12 @@ function lineChart(el, pts, ref, opts={}){
 }
 
 function render(){
-  const P = ORDERS.map(position);
+  const P = ORDERS.filter(mine).map(position);
+  const other = ORDERS.length - P.length;
+  $("other").textContent = other ? `Tens ${other} simulação(ões) no outro mercado: muda o seletor no topo para as veres.` : "";
   if (!P.length){
     $("kpis").innerHTML = "";
-    $("pf-chart").innerHTML = `<div class="empty">Ainda não há simulações. Vai a <a href="oportunidades.html">Oportunidades</a> e carrega em <b>Simular</b> numa ação.</div>`;
+    $("pf-chart").innerHTML = `<div class="empty">Ainda não há simulações neste mercado. Vai a <a href="oportunidades.html">Oportunidades</a> e carrega em <b>Simular</b> numa ação.</div>`;
     $("positions").innerHTML = ""; return;
   }
   const inv = P.reduce((a,p)=>a+p.cost,0), val = P.reduce((a,p)=>a+p.value,0), pl = val - inv;
@@ -214,7 +221,7 @@ function render(){
     [money(inv), "Investido"],
     [money(val), "Valor atual"],
     [`<span class="${cls(pl)}">${signed(pl)}</span>`, `Resultado (<span class="${cls(pl)}">${pct(pl/inv)}</span>)`],
-    [`${P.length}`, `Posições · melhor: ${best.s} ${pct(best.plp)}`],
+    [`${P.length}`, `Posições · melhor: ${tk(best.s)} ${pct(best.plp)}`],
   ].map(([v,l])=>`<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
 
   // evolução da carteira: em cada data, soma das posições já abertas (último preço conhecido)
@@ -232,7 +239,7 @@ function render(){
   const sort = $("sort").value;
   const S = [...P].sort((a,b) => sort==="plp" ? b.plp-a.plp : sort==="plw" ? a.plp-b.plp : sort==="val" ? b.value-a.value : (b.created||"").localeCompare(a.created||""));
   $("positions").innerHTML = S.map(p => `<div class="pos" data-id="${p.id}">
-    <div class="hd"><div><div class="tk">${p.s}</div><div class="nm">${p.n || ""}</div></div>
+    <div class="hd"><div><div class="tk">${tk(p.s)}</div><div class="nm">${p.n || ""}</div></div>
       <div class="pl ${cls(p.pl)}"><b>${pct(p.plp)}</b>${signed(p.pl)}</div></div>
     <dl>
       <dt>Entrada</dt><dd>${dfmt(p.date)}</dd>
@@ -302,9 +309,10 @@ function bindSync(){
 }
 
 async function load(){
+  $("mkt-label").textContent = MK.label; $("mkt-cur").textContent = MK.cur === "EUR" ? "euros" : "dólares";
   // preços: histórico (uma coluna por atualização) + últimos fundamentais
   const get = async url => { try { const r = await fetch(url + "?v=" + Date.now()); return r.ok ? r.json() : null; } catch { return null; } };
-  const [H, F] = await Promise.all([get("data/history.json"), get("data/fundamentals.json")]);
+  const [H, F] = await Promise.all([get(MK.base+"history.json"), get(MK.base+"fundamentals.json")]);
   if (H && H.dates) for (const [s, arr] of Object.entries(H.prices || {}))
     PRICES[s] = arr.map((v,i) => [H.dates[i], v]).filter(x => x[1] != null);
   if (F && F.stocks){
@@ -313,7 +321,7 @@ async function load(){
       if (!a.length || a[a.length-1][0] < d) a.push([d, x.p]); else if (a[a.length-1][0] === d) a[a.length-1][1] = x.p; }
   }
   if (LAST) $("updated").textContent = "Última atualização de preços: " + new Date(LAST).toLocaleString("pt-PT",{dateStyle:"medium",timeStyle:"short"}) + ".";
-  if (!F) $("msg").innerHTML = `<p class="err">Sem preços atuais (data/fundamentals.json). Os resultados ficam iguais ao preço de entrada até à próxima atualização.</p>`;
+  if (!F) $("msg").innerHTML = `<p class="err">Sem preços atuais (${MK.base}fundamentals.json). Os resultados ficam iguais ao preço de entrada até à próxima atualização.</p>`;
   try { ORDERS = await SimStore.load(); }
   catch(err){ ORDERS = JSON.parse(localStorage.getItem("sim.orders") || "[]"); $("msg").innerHTML = `<p class="err">${err.message} A mostrar as simulações guardadas neste navegador.</p>`; }
   bindPositions(); bindSync(); render();

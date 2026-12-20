@@ -104,7 +104,9 @@
   .simtoast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-size: 14px; z-index: 20; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
   .simtoast a { color: inherit; font-weight: 700; margin-left: 8px; }`;
 
-  const money = v => v == null || !isFinite(v) ? "–" : "$" + v.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const MK = () => window.Market || { id: "us", cur: "USD", sym: "$" };
+  const money = (v, cur) => window.Market ? Market.money(v, 2, cur || MK().cur)
+    : (v == null || !isFinite(v) ? "–" : "$" + v.toLocaleString("pt-PT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   const todayIso = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 
   function ensureCss() {
@@ -117,15 +119,15 @@
     let dlg = document.getElementById("simdlg");
     if (!dlg) { dlg = document.createElement("dialog"); dlg.id = "simdlg"; dlg.className = "simdlg"; document.body.appendChild(dlg); }
     dlg.innerHTML = `<form method="dialog">
-      <h3>Simular compra · ${stock.s}</h3>
+      <h3>Simular compra · ${stock.s.replace(/\.LS$/, "")}</h3>
       <div class="nm2">${stock.n || ""}${stock.t ? ` · alvo médio ${money(stock.t)}` : ""}</div>
       <div class="g2">
         <label>Data de entrada<input type="date" id="sd-date" value="${todayIso()}" max="${todayIso()}" required></label>
-        <label>Preço por ação ($)<input type="number" id="sd-price" value="${stock.p}" min="0.01" step="0.01" required></label>
+        <label>Preço por ação (${MK().sym})<input type="number" id="sd-price" value="${stock.p}" min="0.01" step="0.01" required></label>
       </div>
       <div class="g2">
         <label>Nº de ações<input type="number" id="sd-qty" value="${Math.max(1, Math.floor(1000 / stock.p))}" min="0.0001" step="any" required></label>
-        <label>Ou montante a investir ($)<input type="number" id="sd-amt" min="0" step="any" placeholder="ex.: 1000"></label>
+        <label>Ou montante a investir (${MK().sym})<input type="number" id="sd-amt" min="0" step="any" placeholder="ex.: 1000"></label>
       </div>
       <div class="total"><span>Custo total (sem taxas)</span><b id="sd-total">–</b></div>
       <div class="hint">O montante arredonda para ações inteiras. O preço vem da última atualização dos dados. Se quiseres, ajusta-o para o preço de execução real.</div>
@@ -148,11 +150,11 @@
       if (!(qty > 0) || !(price > 0) || !date) { $("sd-msg").textContent = "Preenche a data, o preço e um número de ações maior que zero."; return; }
       $("sd-ok").disabled = true; $("sd-msg").textContent = Store.mode() === "github" ? "A gravar no GitHub…" : "";
       const order = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), s: stock.s, n: stock.n || stock.s, sec: stock.sec || "",
-        date, price: Math.round(price * 100) / 100, qty, created: new Date().toISOString() };
+        date, price: Math.round(price * 100) / 100, qty, created: new Date().toISOString(), m: MK().id, cur: MK().cur };
       try {
         await Store.add(order);
         dlg.close();
-        toast(`Simulação guardada: ${qty} × ${stock.s} = ${money(qty * price)}`);
+        toast(`Simulação guardada: ${qty} × ${stock.s.replace(/\.LS$/, "")} = ${money(qty * price)}`);
       } catch (err) {
         $("sd-msg").textContent = err.message; $("sd-ok").disabled = false;
       }

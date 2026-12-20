@@ -2,12 +2,13 @@
    Páginas e dados (data/*.json): primeiro a rede, para estarem sempre atualizados; sem rede, usa a cópia guardada.
    Restantes ficheiros (scripts, ícones): usa a cópia guardada e atualiza-a em segundo plano.
    Ao alterar ficheiros da app, sobe a versão abaixo para forçar a atualização. */
-const VERSION = "st-v1";
-const SHELL = ["./", "index.html", "oportunidades.html", "simulacao.html", "js/sim.js", "js/pwa.js",
+const VERSION = "st-v2";
+const SHELL = ["./", "index.html", "oportunidades.html", "simulacao.html", "js/sim.js", "js/pwa.js", "js/market.js",
   "manifest.json", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png"];
 
 // dados guardados logo na instalação (se algum ainda não existir, é ignorado)
-const DATA = ["data/market.json", "data/fundamentals.json", "data/history.json", "data/snapshots/index.json"];
+const DATA = ["data/market.json", "data/fundamentals.json", "data/history.json", "data/snapshots/index.json",
+  "data/pt/market.json", "data/pt/fundamentals.json", "data/pt/history.json", "data/pt/snapshots/index.json"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION)

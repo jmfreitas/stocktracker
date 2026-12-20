@@ -137,9 +137,18 @@ SERIES = {
 }
 
 
-def main():
+# Mercado português: PSI e Euro Stoxx 50. O VIX é reaproveitado dos EUA como referência global.
+SERIES_PT = {
+    "PSI": ("PSI", True, [("Yahoo", lambda: yahoo("PSI20.LS")), ("Stooq", lambda: stooq("^psi20"))]),
+    "SX5E": ("Euro Stoxx 50", True, [("Yahoo", lambda: yahoo("^STOXX50E")), ("Stooq", lambda: stooq("^stx50e"))]),
+}
+OUT_PT = os.path.join(os.path.dirname(OUT), "pt", "market.json")
+
+
+def collect(defs, label):
+    """Descarrega cada série pela primeira fonte que funcionar. Devolve (series, fontes, erros, ok)."""
     series, used, errors = {}, {}, []
-    for key, (name, required, sources) in SERIES.items():
+    for key, (name, required, sources) in defs.items():
         rows = None
         for src, fn in sources:
             try:
@@ -153,8 +162,8 @@ def main():
                 rows = None
         if not rows:
             if required:
-                print("ERRO: todas as fontes falharam.", *errors, sep="\n  ")
-                sys.exit(1)
+                print(f"ERRO ({label}): todas as fontes falharam para {key}.", *errors, sep="\n  ")
+                return series, used, errors, False
             continue
         by_date = {r[0]: r for r in rows}
         rows = [by_date[d] for d in sorted(by_date)][-KEEP:]
@@ -166,19 +175,40 @@ def main():
             "low": [round(r[2], 2) for r in rows],
             "close": [round(r[3], 2) for r in rows],
         }
-        print(f"{key}: {len(rows)} sessões via {used[key]}, última {rows[-1][0]} = {rows[-1][3]:.2f}")
+        print(f"{label} {key}: {len(rows)} sessões via {used[key]}, última {rows[-1][0]} = {rows[-1][3]:.2f}")
+    return series, used, errors, True
 
-    srcs = sorted(set(used.values()))
+
+def write(path, series, used):
     out = {
         "updated": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "source": " / ".join(srcs),
+        "source": " / ".join(sorted(set(used.values()))),
         "series": series,
     }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as f:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
         json.dump(out, f, separators=(",", ":"))
+
+
+def main():
+    # EUA (obrigatório: se falhar, a Action falha e o ficheiro anterior mantém-se)
+    series, used, errors, ok = collect(SERIES, "EUA")
+    if not ok:
+        sys.exit(1)
+    write(OUT, series, used)
     if errors:
-        print("Avisos (fontes alternativas usadas):", *errors, sep="\n  ")
+        print("Avisos EUA (fontes alternativas usadas):", *errors, sep="\n  ")
+
+    # Portugal (opcional: se falhar, mantém o ficheiro anterior e não faz falhar a Action)
+    pt, used_pt, errors_pt, ok_pt = collect(SERIES_PT, "PT")
+    if ok_pt:
+        for k in ("VIX", "VIX3M"):
+            if k in series:
+                pt[k] = {**series[k], "name": series[k]["name"] + " (EUA)"}
+                used_pt[k] = series[k]["src"]
+        write(OUT_PT, pt, used_pt)
+    else:
+        print("Aviso: dados de Portugal não atualizados (ficheiro anterior mantido).")
 
 
 if __name__ == "__main__":

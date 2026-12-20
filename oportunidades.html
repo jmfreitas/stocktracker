@@ -11,6 +11,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Stock Tracker">
 <script src="js/pwa.js" defer></script>
+<script src="js/market.js"></script>
 <title>Oportunidades · Potencial face ao preço-alvo</title>
 <style>
 :root {
@@ -110,12 +111,12 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 <main>
   <nav><a href="index.html">Radar de liquidações</a><a href="oportunidades.html" class="on">Oportunidades</a><a href="simulacao.html">Simulação</a></nav>
   <h1>Oportunidades</h1>
-  <p class="sub">Ações do S&amp;P 500 e Nasdaq 100 ordenadas pela diferença entre o preço atual e o preço-alvo médio dos analistas, com filtros para afastar armadilhas. <span id="updated"></span></p>
+  <p class="sub">Ações do <span id="mkt-desc">S&amp;P 500 e Nasdaq 100</span> ordenadas pela diferença entre o preço atual e o preço-alvo médio dos analistas, com filtros para afastar armadilhas. <span id="updated"></span></p>
   <div id="note"></div>
 
   <section class="card">
     <div class="filters">
-      <label>Índice
+      <label id="f-idx-wrap">Índice
         <select id="f-idx"><option value="">Todos</option><option value="SPX">S&amp;P 500</option><option value="NDX">Nasdaq 100</option></select>
       </label>
       <label>Setor <select id="f-sec"><option value="">Todos</option></select></label>
@@ -171,6 +172,8 @@ footer { font-size: 12px; color: var(--muted); margin-top: 18px; }
 
 <script src="js/sim.js"></script>
 <script>
+const MK = window.Market || {id:"us", base:"data/", sym:"$", desc:"S&P 500 e Nasdaq 100"};
+const tk = s => s.replace(/\.LS$/, ""); // tickers de Lisboa aparecem sem o sufixo da Yahoo
 const SECTOR_PT = {
   "Information Technology":"Tecnologia","Health Care":"Saúde","Financials":"Financeiro","Consumer Discretionary":"Consumo discricionário",
   "Communication Services":"Comunicações","Industrials":"Industrial","Consumer Staples":"Consumo básico","Energy":"Energia",
@@ -196,8 +199,8 @@ const consLabel = rm => rm==null ? "" : rm<=1.8 ? "Compra forte" : rm<=2.5 ? "Co
 
 const COLS = [
   {k:"s", t:"Ação", get:x=>x.s, txt:true},
-  {k:"p", t:"Preço", get:x=>x.p},
-  {k:"t", t:"Alvo médio", get:x=>x.t},
+  {k:"p", t:`Preço (${MK.sym})`, get:x=>x.p},
+  {k:"t", t:`Alvo médio (${MK.sym})`, get:x=>x.t},
   {k:"up", t:"Potencial", get:x=>x.up},
   {k:"dp", t:"Δ preço", get:x=>x.dp},
   {k:"dt", t:"Δ alvo", get:x=>x.dt},
@@ -252,7 +255,7 @@ function applyPrev(stocks){
 
 async function loadSnapshots(){
   try {
-    const r = await fetch("data/snapshots/index.json?v="+Date.now()); if (!r.ok) throw 0;
+    const r = await fetch(MK.base+"snapshots/index.json?v="+Date.now()); if (!r.ok) throw 0;
     SNAPS = ((await r.json()).dates || []).filter(d => d < CUR_DATE).reverse();
   } catch { SNAPS = []; }
   const today = Date.parse(CUR_DATE+"T00:00:00Z");
@@ -264,7 +267,7 @@ async function loadSnapshots(){
 }
 async function selectSnapshot(d){
   try {
-    const r = await fetch(`data/snapshots/${d}.json?v=1`); if (!r.ok) throw new Error(r.status);
+    const r = await fetch(`${MK.base}snapshots/${d}.json?v=1`); if (!r.ok) throw new Error(r.status);
     applyPrev((await r.json()).stocks);
   } catch(e) { applyPrev(null); }
 }
@@ -297,7 +300,7 @@ function renderChanges(){
   const flat = both.length - pUp.length - pDn.length;
 
   const panel = (title, items, empty) => `<div class="chg-panel"><h3>${title}<span>${items.length}</span></h3><ul>${
-    items.length ? items.slice(0,8).map(i => `<li data-q="${i.x.s}"><span class="tk2">${i.x.s}</span><span class="why" title="${i.why}">${i.why}</span><span class="val ${i.vc}">${i.v}</span></li>`).join("")
+    items.length ? items.slice(0,8).map(i => `<li data-q="${i.x.s}"><span class="tk2">${tk(i.x.s)}</span><span class="why" title="${i.why}">${i.why}</span><span class="val ${i.vc}">${i.v}</span></li>`).join("")
       + (items.length > 8 ? `<li class="none">+ ${items.length-8} outras</li>` : "")
     : `<li class="none">${empty}</li>`}</ul></div>`;
   box.innerHTML = `<div class="chips">
@@ -344,7 +347,7 @@ function renderTable(){
   const maxUp = Math.max(0.01, ...rows.slice(0,state.shown).map(x=>x.up||0));
   const cls = v => v==null ? "mut" : v>0 ? "up" : v<0 ? "down" : "";
   $("tbody").innerHTML = rows.slice(0, state.shown).map(x => `<tr>
-    <td><span class="tk">${x.s}</span>${x.isNew?'<span class="new" title="Entrou na lista desde a comparação">Novo</span>':""}<button class="simbtn" data-sim="${x.s}" title="Simular uma compra">Simular</button><span class="nm" title="${x.n}">${x.n} · ${secName(x.sec)}</span></td>
+    <td><span class="tk">${tk(x.s)}</span>${x.isNew?'<span class="new" title="Entrou na lista desde a comparação">Novo</span>':""}<button class="simbtn" data-sim="${x.s}" title="Simular uma compra">Simular</button><span class="nm" title="${x.n}">${x.n} · ${secName(x.sec)}</span></td>
     <td>${fmt(x.p,2)}</td>
     <td>${fmt(x.t,2)}</td>
     <td><b class="${cls(x.up)}">${pct(x.up)}</b><span class="upbar" style="width:${Math.max(0,x.up)/maxUp*48}px"></span></td>
@@ -391,12 +394,17 @@ function bind(){
 }
 
 async function load(){
+  $("mkt-desc").textContent = MK.desc;
+  if (MK.id === "pt"){ // poucas empresas e menos analistas: filtros mais largos por omissão
+    $("f-idx-wrap").style.display = "none"; $("f-na").value = 3; $("f-mc").value = "0";
+    $("f-mc").innerHTML = `<option value="0">Qualquer</option><option value="1e9">1 000 M€</option><option value="5e9">5 000 M€</option>`;
+  }
   try {
     const emb = document.getElementById("embedded-data");
     let D;
     if (emb) D = JSON.parse(emb.textContent);
     else {
-      const r = await fetch("data/fundamentals.json?v="+Date.now());
+      const r = await fetch(MK.base+"fundamentals.json?v="+Date.now());
       if (r.status === 404) throw new Error("ainda não há preços-alvo: o passo dos fundamentais não correu com sucesso. Muitas vezes é a Yahoo a bloquear os servidores do GitHub. Nesse caso, corre no teu computador: python scripts/fetch_fundamentals.py, depois git add data, commit e push");
       if (!r.ok) throw new Error("erro " + r.status);
       D = await r.json();
@@ -412,7 +420,7 @@ async function load(){
     $("foot").textContent = `Fonte: ${D.source}. Os preços-alvo são o consenso a 12 meses e podem estar desatualizados. Informação, não aconselhamento financeiro.`;
     bind(); render();
   } catch(e) {
-    $("note").innerHTML = `<p class="err">Não foi possível carregar data/fundamentals.json: ${e.message}.</p>`;
+    $("note").innerHTML = `<p class="err">Não foi possível carregar ${MK.base}fundamentals.json: ${e.message}.</p>`;
   }
 }
 load();
