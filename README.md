@@ -47,8 +47,11 @@ Duas páginas estáticas (GitHub Pages):
 ## App instalável (PWA)
 
 - O site pode ser instalado como app no telemóvel e no PC. No Chrome, Edge ou Android, usa o botão **⤓ Instalar app** na barra de navegação ou o ícone de instalação na barra de endereço. No iPhone ou iPad, abre no Safari e escolhe **Partilhar → Adicionar ao ecrã principal**.
-- Abre sem rede, com os últimos dados que viste (`sw.js`). As páginas e os dados vêm sempre primeiro da rede, por isso estão atualizados quando há ligação.
-- Ficheiros: `manifest.json`, `sw.js`, `js/pwa.js` e a pasta `icons/`. Se alterares `js/sim.js` ou `js/pwa.js`, sobe a versão (`VERSION`) no topo do `sw.js` para os telemóveis receberem a nova versão.
+- Abre sem rede, com os últimos dados que viste (`sw.js`). Com rede, tudo vem sempre do servidor, sem passar pela cache do navegador.
+- **Atualizações automáticas:** a app verifica se há versão nova quando a abres, quando voltas a ela e a cada 30 minutos. Se houver, recarrega sozinha e avisa "App atualizada para a versão…". Se estiveres a preencher uma simulação, pergunta antes de recarregar.
+- **Versão:** aparece no fundo de cada página, com o link "Verificar atualizações".
+- **Ao publicar alterações ao código, sobe a versão em `js/version.js`** (ex.: `2026.12.20-2`). É o único sítio a mudar: é isso que faz as apps instaladas atualizarem. Os dados (`data/`) não precisam disto, porque vêm sempre da rede.
+- Ficheiros: `manifest.json`, `sw.js`, `js/pwa.js`, `js/version.js` e a pasta `icons/`.
 
 ## Dados
 
